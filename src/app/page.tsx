@@ -20,6 +20,7 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isSelling, setIsSelling] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const addMessage = (message: Omit<Message, 'id'>) => {
@@ -56,9 +57,15 @@ export default function Home() {
     setIsLoading(true);
 
     try {
-      if (messageText.toLowerCase().includes('sell')) {
+      const isCurrentlySelling = isSelling || messageText.toLowerCase().includes('sell');
+      if (isCurrentlySelling) {
+        setIsSelling(true);
+        const itemDescription = isSelling 
+          ? messages.find(m => m.role === 'user' && m.content.toLowerCase().includes('sell'))?.content || messageText
+          : messageText;
+
         const result = await incorporateRealisticDetails({
-          itemDescription: messageText,
+          itemDescription: itemDescription,
           userMessage: messageText,
         });
         addMessage({
@@ -104,7 +111,14 @@ export default function Home() {
       handleSubmit={handleSubmit}
       isLoading={isLoading}
       suggestions={SUGGESTIONS}
-      handleSuggestionClick={handleSendMessage}
+      handleSuggestionClick={(suggestion) => {
+        if (suggestion.toLowerCase().includes('sell')) {
+          setIsSelling(true);
+        } else {
+          setIsSelling(false);
+        }
+        handleSendMessage(suggestion);
+      }}
       formRef={formRef}
     />
   );

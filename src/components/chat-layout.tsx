@@ -43,6 +43,10 @@ export default function ChatLayout({
     }
   }, [messages]);
 
+  const showSuggestions = !isLoading && 
+    messages.length > 0 && 
+    (messages.length === 1 || (messages[messages.length - 1].role === 'assistant' && !messages.some(m => m.content.toLowerCase().includes('sell'))));
+
   return (
     <div className="flex flex-col h-screen max-h-screen">
       <header className="bg-primary text-primary-foreground shadow-md p-4 flex items-center">
@@ -69,7 +73,7 @@ export default function ChatLayout({
       
       <div className="border-t bg-background/80 backdrop-blur-sm p-4">
         <div className="container mx-auto max-w-3xl">
-          {!isLoading && messages.length > 0 && messages[messages.length - 1].role === 'assistant' && (
+          {showSuggestions && (
             <SuggestionChips
               suggestions={suggestions}
               onSuggestionClick={handleSuggestionClick}
