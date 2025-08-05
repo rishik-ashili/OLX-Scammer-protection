@@ -1,1 +1,6 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/initial-chatbot-greeting.ts';
+import '@/ai/flows/realistic-detail-incorporation.ts';
+import '@/ai/flows/context-aware-recommendations.ts';
