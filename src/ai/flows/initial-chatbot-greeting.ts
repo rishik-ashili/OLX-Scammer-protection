@@ -35,7 +35,7 @@ const initialChatbotGreetingFlow = ai.defineFlow(
   },
   async () => {
     const {output} = await ai.generate({
-      prompt: prompt.prompt,
+      prompt: { text: prompt.prompt },
       model: ai.model,
     });
     return output as string;
