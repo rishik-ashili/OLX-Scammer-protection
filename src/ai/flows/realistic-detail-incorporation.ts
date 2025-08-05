@@ -11,15 +11,18 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import type {Message} from '@/lib/types';
 
 const IncorporateRealisticDetailsInputSchema = z.object({
-  itemDescription: z.string().describe('Description of the item being sold.'),
-  userMessage: z.string().describe('The user\u0027s last message.'),
+  history: z.array(z.object({
+      role: z.enum(['user', 'assistant']),
+      content: z.string(),
+  })).describe('The conversation history.'),
 });
 export type IncorporateRealisticDetailsInput = z.infer<typeof IncorporateRealisticDetailsInputSchema>;
 
 const IncorporateRealisticDetailsOutputSchema = z.object({
-  followUpQuestion: z.string().describe('A follow-up question about the item\u0027s condition.'),
+  response: z.string().describe('A follow-up question about the item\'s condition, or a price offer.'),
 });
 export type IncorporateRealisticDetailsOutput = z.infer<typeof IncorporateRealisticDetailsOutputSchema>;
 
@@ -33,19 +36,16 @@ const incorporateRealisticDetailsPrompt = ai.definePrompt({
   name: 'incorporateRealisticDetailsPrompt',
   input: {schema: IncorporateRealisticDetailsInputSchema},
   output: {schema: IncorporateRealisticDetailsOutputSchema},
-  prompt: `You are a potential buyer on OLX. The seller has described an item they are selling. Your goal is to ask a realistic follow up question about the item's condition, just like a real person would.
+  prompt: `You are a potential buyer on OLX. The user is selling an item. Your goal is to ask realistic follow-up questions about the item's condition to determine its value. Once you have enough information (e.g., condition, age, accessories), make a reasonable price offer.
 
-If the user has just stated what they are selling, ask a general question about its condition. For example, if they say "I'm selling my laptop", you can ask "What's the overall condition of the laptop, and are there any scratches or dents on it?".
+Analyze the conversation history to understand what has already been discussed. Do not repeat questions. Ask one question at a time.
 
-If the user provides details about the condition, ask a more specific follow-up question. For example, if they say "no scratches or dents", you could ask "Great. How is the battery life and are there any issues with the keyboard or screen?".
+Conversation History:
+{{#each history}}
+- {{role}}: {{{content}}}
+{{/each}}
 
-If the user answers the follow-up question, you can say "Got it. Based on the condition, I can offer you [some price]. Is that acceptable?".
-
-Item Description: {{{itemDescription}}}
-
-User's Last Message: {{{userMessage}}}
-
-Based on the item description and the user's last message, what is a single, relevant follow-up question you would ask about the item's condition to better understand its value and make a purchasing decision? The question should be open-ended and encourage the seller to provide more details.`, // eslint-disable-line max-len
+Based on the history, what is the single, most relevant follow-up question to ask next? Or, if you have enough information, respond with a price offer in this format: "Got it. Based on the condition, I can offer you [some price]. Is that acceptable?".`, // eslint-disable-line max-len
 });
 
 const incorporateRealisticDetailsFlow = ai.defineFlow(

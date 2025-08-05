@@ -52,7 +52,8 @@ export default function Home() {
   const handleSendMessage = async (messageText: string) => {
     if (!messageText.trim()) return;
     
-    addMessage({ role: 'user', content: messageText });
+    const newMessages: Message[] = [...messages, { role: 'user', content: messageText, id: messages.length }];
+    setMessages(newMessages);
     setInput('');
     setIsLoading(true);
 
@@ -60,17 +61,17 @@ export default function Home() {
       const isCurrentlySelling = isSelling || messageText.toLowerCase().includes('sell');
       if (isCurrentlySelling) {
         setIsSelling(true);
-        const itemDescription = isSelling 
-          ? messages.find(m => m.role === 'user' && m.content.toLowerCase().includes('sell'))?.content || messageText
-          : messageText;
+        
+        const historyForAI = newMessages
+          .filter(m => m.role === 'user' || m.role === 'assistant')
+          .map(({ id, recommendations, ...rest }) => rest);
 
         const result = await incorporateRealisticDetails({
-          itemDescription: itemDescription,
-          userMessage: messageText,
+          history: historyForAI
         });
         addMessage({
           role: 'assistant',
-          content: result.followUpQuestion,
+          content: result.response,
         });
       } else {
         const result = await getContextAwareRecommendations({ userInput: messageText });
