@@ -11,7 +11,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import type {Message} from '@/lib/types';
 
 const IncorporateRealisticDetailsInputSchema = z.object({
   history: z.array(z.object({
@@ -40,12 +39,14 @@ const incorporateRealisticDetailsPrompt = ai.definePrompt({
 
 Analyze the conversation history to understand what has already been discussed. Do not repeat questions. Ask one question at a time.
 
+If the user has just accepted your offer, do not make another offer. Instead, the user will be prompted to confirm.
+
 Conversation History:
 {{#each history}}
 - {{role}}: {{{content}}}
 {{/each}}
 
-Based on the history, what is the single, most relevant follow-up question to ask next? Or, if you have enough information, respond with a price offer in this format: "Got it. Based on the condition, I can offer you Rs. [some price]. Is that acceptable?".`, // eslint-disable-line max-len
+Based on the history, what is the single, most relevant follow-up question to ask next? Or, if you have enough information, respond with a price offer in this format: "Got it. Based on the condition, I can offer you Rs. [some price]. Is that acceptable?". If the last user message was a simple "yes" to your offer, just respond with "Please confirm the deal.".`, // eslint-disable-line max-len
 });
 
 const incorporateRealisticDetailsFlow = ai.defineFlow(
@@ -55,6 +56,19 @@ const incorporateRealisticDetailsFlow = ai.defineFlow(
     outputSchema: IncorporateRealisticDetailsOutputSchema,
   },
   async input => {
+    // Check if the last message from the user is a confirmation
+    const lastUserMessage = [...input.history].reverse().find(m => m.role === 'user');
+    const lastBotMessage = [...input.history].reverse().find(m => m.role === 'assistant');
+
+    if (
+      lastUserMessage &&
+      lastUserMessage.content.toLowerCase() === 'yes' &&
+      lastBotMessage &&
+      lastBotMessage.content.toLowerCase().includes('offer')
+    ) {
+      return { response: 'Great! To finalize the deal, please confirm. You can say "Yes" to proceed or "No" to cancel.' };
+    }
+    
     const {output} = await incorporateRealisticDetailsPrompt(input);
     return output!;
   }

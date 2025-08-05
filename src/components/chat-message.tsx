@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { Bot, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
@@ -38,6 +39,17 @@ export default function ChatMessage({ message }: ChatMessageProps) {
               <ProductRecommendationCard key={index} product={product} />
             ))}
           </div>
+        )}
+        {message.qrCode && (
+           <div className="mt-4">
+             <Image
+               src={message.qrCode}
+               alt="QR Code for payment"
+               width={200}
+               height={200}
+               className="rounded-lg object-cover"
+             />
+           </div>
         )}
       </div>
       {isUser && (

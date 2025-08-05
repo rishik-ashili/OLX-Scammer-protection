@@ -21,6 +21,7 @@ export default function Home() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSelling, setIsSelling] = useState(false);
+  const [dealState, setDealState] = useState<'pending' | 'confirmed' | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const addMessage = (message: Omit<Message, 'id'>) => {
@@ -49,7 +50,7 @@ export default function Home() {
     getInitialGreeting();
   }, []);
 
-  const handleSendMessage = async (messageText: string) => {
+  const handleSendMessage = async (messageText: string, isSuggestion = false) => {
     if (!messageText.trim()) return;
     
     const newMessages: Message[] = [...messages, { role: 'user', content: messageText, id: messages.length }];
@@ -58,22 +59,45 @@ export default function Home() {
     setIsLoading(true);
 
     try {
-      const isCurrentlySelling = isSelling || messageText.toLowerCase().includes('sell');
-      if (isCurrentlySelling) {
+      const isCurrentlySelling = isSelling || (isSuggestion && messageText.toLowerCase().includes('sell'));
+
+      if (dealState === 'pending') {
+          if (messageText.toLowerCase() === 'yes') {
+            setDealState('confirmed');
+            addMessage({
+              role: 'assistant',
+              content: 'Great! I will now share the QR code for payment. Please scan it to complete the transaction.',
+              qrCode: '/qr-code.png'
+            });
+          } else {
+            setDealState(null);
+            setIsSelling(false);
+             addMessage({
+              role: 'assistant',
+              content: 'Okay, the deal has been cancelled. How else can I help you?',
+            });
+          }
+      } else if (isCurrentlySelling) {
         setIsSelling(true);
         
         const historyForAI = newMessages
           .filter(m => m.role === 'user' || m.role === 'assistant')
-          .map(({ id, recommendations, ...rest }) => rest);
+          .map(({ id, recommendations, qrCode, ...rest }) => rest);
 
         const result = await incorporateRealisticDetails({
           history: historyForAI
         });
+
+        if (result.response.toLowerCase().includes('offer')) {
+            setDealState('pending');
+        }
+
         addMessage({
           role: 'assistant',
           content: result.response,
         });
       } else {
+        setIsSelling(false);
         const result = await getContextAwareRecommendations({ userInput: messageText });
         if (result.recommendations && result.recommendations.length > 0) {
           addMessage({
@@ -111,14 +135,13 @@ export default function Home() {
       handleInputChange={e => setInput(e.target.value)}
       handleSubmit={handleSubmit}
       isLoading={isLoading}
-      suggestions={SUGGESTIONS}
+      suggestions={
+        dealState === 'pending'
+          ? ['Yes', 'No', 'Cancel']
+          : SUGGESTIONS
+      }
       handleSuggestionClick={(suggestion) => {
-        if (suggestion.toLowerCase().includes('sell')) {
-          setIsSelling(true);
-        } else {
-          setIsSelling(false);
-        }
-        handleSendMessage(suggestion);
+        handleSendMessage(suggestion, true);
       }}
       formRef={formRef}
     />
