@@ -2,6 +2,7 @@
 
 import type { ChangeEvent, FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import QrScanner from 'qr-scanner';
 
 import { initialChatbotGreeting } from '@/ai/flows/initial-chatbot-greeting';
 import { getContextAwareRecommendations } from '@/ai/flows/context-aware-recommendations';
@@ -11,6 +12,7 @@ import { readQrCode } from '@/ai/flows/qr-code-reader';
 import type { Message, QrCodeData } from '@/lib/types';
 import ChatLayout from '@/components/chat-layout';
 import { useToast } from '@/hooks/use-toast';
+import { parseQrCodeData } from '@/lib/utils';
 
 const SUGGESTIONS = [
   'I want to buy a smartphone',
@@ -53,7 +55,7 @@ export default function Home() {
     getInitialGreeting();
   }, []);
 
-  const handleFileUpload = (file: File) => {
+  const handleFileUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast({
         variant: 'destructive',
@@ -63,24 +65,19 @@ export default function Home() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const imageDataUri = e.target?.result as string;
-      if (imageDataUri) {
-          addMessage({ role: 'user', content: `Uploaded QR Code:`, qrCode: imageDataUri });
-          setIsLoading(true);
-          try {
-            const qrData = await readQrCode({ imageDataUri });
-            addMessage({ role: 'assistant', content: 'Here is the data from the QR Code:', qrCodeData: qrData });
-          } catch (error) {
-              console.error('Error reading QR code:', error);
-              addMessage({ role: 'assistant', content: 'Sorry, I could not read the QR code. Please try another image.' });
-          } finally {
-              setIsLoading(false);
-          }
-      }
-    };
-    reader.readAsDataURL(file);
+    addMessage({ role: 'user', content: `Uploaded QR Code:`, qrCode: URL.createObjectURL(file) });
+    setIsLoading(true);
+
+    try {
+      const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
+      const qrData = parseQrCodeData(result.data);
+      addMessage({ role: 'assistant', content: 'Here is the data from the QR Code:', qrCodeData: qrData });
+    } catch (error) {
+        console.error('Error reading QR code:', error);
+        addMessage({ role: 'assistant', content: 'Sorry, I could not read the QR code. Please try another image.' });
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   const handleSendMessage = async (messageText: string, isSuggestion = false) => {
@@ -100,7 +97,8 @@ export default function Home() {
             addMessage({
               role: 'assistant',
               content: 'Great! I will now share the QR code for payment. Please scan it to complete the transaction.',
-              qrCode: '/qr-code.png'
+              qrCode: '/qr-code.png',
+              qrCodeData: parseQrCodeData('upi://pay?pa=jkbhati852@oksbi&pn=Jitendra%20Kumar&mc=6320&mode=02&purpose=00')
             });
           } else {
             setDealState(null);
@@ -115,7 +113,7 @@ export default function Home() {
         
         const historyForAI = newMessages
           .filter(m => m.role === 'user' || m.role === 'assistant')
-          .map(({ id, recommendations, qrCode, ...rest }) => rest);
+          .map(({ id, recommendations, qrCode, qrCodeData, ...rest }) => rest);
 
         const result = await incorporateRealisticDetails({
           history: historyForAI
@@ -170,7 +168,7 @@ export default function Home() {
       isLoading={isLoading}
       suggestions={
         dealState === 'pending'
-          ? ['Yes', 'No', 'Cancel']
+          ? ['Yes', 'No']
           : SUGGESTIONS
       }
       handleSuggestionClick={(suggestion) => {
