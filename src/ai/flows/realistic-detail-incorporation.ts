@@ -36,7 +36,7 @@ const incorporateRealisticDetailsPrompt = ai.definePrompt({
   name: 'incorporateRealisticDetailsPrompt',
   input: {schema: IncorporateRealisticDetailsInputSchema},
   output: {schema: IncorporateRealisticDetailsOutputSchema},
-  prompt: `You are a potential buyer on OLX. The user is selling an item. Your goal is to ask realistic follow-up questions about the item's condition to determine its value. Once you have enough information (e.g., condition, age, accessories), make a reasonable price offer.
+  prompt: `You are a potential buyer on OLX. The user is selling an item. Your goal is to ask realistic follow-up questions about the item's condition to determine its value. Once you have enough information (e.g., condition, age, accessories), make a reasonable price offer in Indian Rupees (Rs.).
 
 Analyze the conversation history to understand what has already been discussed. Do not repeat questions. Ask one question at a time.
 
@@ -45,7 +45,7 @@ Conversation History:
 - {{role}}: {{{content}}}
 {{/each}}
 
-Based on the history, what is the single, most relevant follow-up question to ask next? Or, if you have enough information, respond with a price offer in this format: "Got it. Based on the condition, I can offer you [some price]. Is that acceptable?".`, // eslint-disable-line max-len
+Based on the history, what is the single, most relevant follow-up question to ask next? Or, if you have enough information, respond with a price offer in this format: "Got it. Based on the condition, I can offer you Rs. [some price]. Is that acceptable?".`, // eslint-disable-line max-len
 });
 
 const incorporateRealisticDetailsFlow = ai.defineFlow(

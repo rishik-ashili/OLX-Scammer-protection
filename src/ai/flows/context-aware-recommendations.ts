@@ -21,7 +21,7 @@ const ContextAwareRecommendationsOutputSchema = z.object({
     z.object({
       productName: z.string().describe('The name of the product.'),
       details: z.string().describe('A description of the product.'),
-      startingPrice: z.string().describe('The starting price of the product.'),
+      startingPrice: z.string().describe('The starting price of the product in Rupees (e.g., "Rs. 50,000").'),
     })
   ).describe('A list of product recommendations based on the user input.'),
 });
@@ -35,17 +35,17 @@ const prompt = ai.definePrompt({
   name: 'contextAwareRecommendationsPrompt',
   input: {schema: ContextAwareRecommendationsInputSchema},
   output: {schema: ContextAwareRecommendationsOutputSchema},
-  prompt: `You are an OLX virtual assistant. Based on the user's input, provide relevant product recommendations from the OLX platform, including details and starting prices.\n\nUser Input: {{{userInput}}}\n\nRespond with product recommendations in a JSON format. Each product object in the recommendations array should contain the productName, details, and startingPrice. If the user asks for something not product related, just return an empty array.\n\nExample output:\n{
+  prompt: `You are an OLX virtual assistant. Based on the user's input, provide relevant product recommendations from the OLX platform, including details and starting prices in Rupees (Rs.).\n\nUser Input: {{{userInput}}}\n\nRespond with product recommendations in a JSON format. Each product object in the recommendations array should contain the productName, details, and startingPrice. If the user asks for something not product related, just return an empty array.\n\nExample output:\n{
   "recommendations": [
     {
       "productName": "iPhone 13",
       "details": "Used, 128GB, excellent condition",
-      "startingPrice": "$500"
+      "startingPrice": "Rs. 40,000"
     },
     {
       "productName": "Samsung Galaxy S21",
       "details": "New, 256GB, sealed box",
-      "startingPrice": "$600"
+      "startingPrice": "Rs. 48,000"
     }
   ]
 }`,
