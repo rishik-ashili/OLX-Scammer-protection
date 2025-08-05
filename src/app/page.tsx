@@ -1,14 +1,16 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { initialChatbotGreeting } from '@/ai/flows/initial-chatbot-greeting';
 import { getContextAwareRecommendations } from '@/ai/flows/context-aware-recommendations';
 import { incorporateRealisticDetails } from '@/ai/flows/realistic-detail-incorporation';
+import { readQrCode } from '@/ai/flows/qr-code-reader';
 
-import type { Message } from '@/lib/types';
+import type { Message, QrCodeData } from '@/lib/types';
 import ChatLayout from '@/components/chat-layout';
+import { useToast } from '@/hooks/use-toast';
 
 const SUGGESTIONS = [
   'I want to buy a smartphone',
@@ -23,6 +25,7 @@ export default function Home() {
   const [isSelling, setIsSelling] = useState(false);
   const [dealState, setDealState] = useState<'pending' | 'confirmed' | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const { toast } = useToast();
 
   const addMessage = (message: Omit<Message, 'id'>) => {
     setMessages(prev => [...prev, { ...message, id: prev.length }]);
@@ -49,6 +52,36 @@ export default function Home() {
     };
     getInitialGreeting();
   }, []);
+
+  const handleFileUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid File Type',
+        description: 'Please upload an image file.',
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const imageDataUri = e.target?.result as string;
+      if (imageDataUri) {
+          addMessage({ role: 'user', content: `Uploaded QR Code:`, qrCode: imageDataUri });
+          setIsLoading(true);
+          try {
+            const qrData = await readQrCode({ imageDataUri });
+            addMessage({ role: 'assistant', content: 'Here is the data from the QR Code:', qrCodeData: qrData });
+          } catch (error) {
+              console.error('Error reading QR code:', error);
+              addMessage({ role: 'assistant', content: 'Sorry, I could not read the QR code. Please try another image.' });
+          } finally {
+              setIsLoading(false);
+          }
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSendMessage = async (messageText: string, isSuggestion = false) => {
     if (!messageText.trim()) return;
@@ -143,6 +176,7 @@ export default function Home() {
       handleSuggestionClick={(suggestion) => {
         handleSendMessage(suggestion, true);
       }}
+      handleFileUpload={handleFileUpload}
       formRef={formRef}
     />
   );

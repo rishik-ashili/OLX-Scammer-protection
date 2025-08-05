@@ -2,7 +2,7 @@
 
 import type { ChangeEvent, FormEvent, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { Bot, Send, User } from 'lucide-react';
+import { Bot, Paperclip, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
 import ChatMessage from './chat-message';
 import SuggestionChips from './suggestion-chips';
+import { Label } from './ui/label';
 
 interface ChatLayoutProps {
   messages: Message[];
@@ -19,6 +20,7 @@ interface ChatLayoutProps {
   isLoading: boolean;
   suggestions: string[];
   handleSuggestionClick: (suggestion: string) => void;
+  handleFileUpload: (file: File) => void;
   formRef: RefObject<HTMLFormElement>;
 }
 
@@ -30,9 +32,11 @@ export default function ChatLayout({
   isLoading,
   suggestions,
   handleSuggestionClick,
+  handleFileUpload,
   formRef
 }: ChatLayoutProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -46,6 +50,13 @@ export default function ChatLayout({
   const showSuggestions = !isLoading && 
     messages.length > 0 && 
     (messages.length === 1 || (messages[messages.length - 1].role === 'assistant' && !messages.some(m => m.content.toLowerCase().includes('sell'))));
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      handleFileUpload(file);
+    }
+  };
 
   return (
     <div className="flex flex-col h-screen max-h-screen">
@@ -84,6 +95,23 @@ export default function ChatLayout({
             onSubmit={handleSubmit}
             className="flex items-center gap-3"
           >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+              aria-label="Upload QR Code"
+            >
+              <Paperclip className="h-5 w-5" />
+            </Button>
+            <Input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              accept="image/*"
+            />
             <Input
               value={input}
               onChange={handleInputChange}
