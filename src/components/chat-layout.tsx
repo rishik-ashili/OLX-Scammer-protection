@@ -2,7 +2,7 @@
 
 import type { ChangeEvent, FormEvent, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { Bot, Paperclip, Send } from 'lucide-react';
+import { Bot, Paperclip, Send, Shield, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,7 +10,13 @@ import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
 import ChatMessage from './chat-message';
 import SuggestionChips from './suggestion-chips';
-import { Label } from './ui/label';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './ui/tooltip';
+
 
 interface ChatLayoutProps {
   messages: Message[];
@@ -22,6 +28,9 @@ interface ChatLayoutProps {
   handleSuggestionClick: (suggestion: string) => void;
   handleFileUpload: (file: File) => void;
   formRef: RefObject<HTMLFormElement>;
+  showProtectionButton: boolean;
+  isProtectionActive: boolean;
+  onToggleProtection: () => void;
 }
 
 export default function ChatLayout({
@@ -33,7 +42,10 @@ export default function ChatLayout({
   suggestions,
   handleSuggestionClick,
   handleFileUpload,
-  formRef
+  formRef,
+  showProtectionButton,
+  isProtectionActive,
+  onToggleProtection,
 }: ChatLayoutProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,9 +72,30 @@ export default function ChatLayout({
 
   return (
     <div className="flex flex-col h-screen max-h-screen">
-      <header className="bg-primary text-primary-foreground shadow-md p-4 flex items-center">
-        <Bot className="h-8 w-8 mr-3" />
-        <h1 className="text-2xl font-bold font-headline">OLX Chatbot Assistant</h1>
+      <header className="bg-primary text-primary-foreground shadow-md p-4 flex items-center justify-between">
+        <div className="flex items-center">
+          <Bot className="h-8 w-8 mr-3" />
+          <h1 className="text-2xl font-bold font-headline">OLX Chatbot Assistant</h1>
+        </div>
+        {showProtectionButton && (
+           <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={isProtectionActive ? "destructive" : "secondary"}
+                  size="icon"
+                  onClick={onToggleProtection}
+                  className="transition-all"
+                >
+                  {isProtectionActive ? <ShieldOff /> : <Shield />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{isProtectionActive ? 'Deactivate' : 'Activate'} Scam Protection</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
       </header>
       
       <ScrollArea className="flex-1 overflow-y-auto" ref={scrollAreaRef}>

@@ -7,8 +7,9 @@ import QrScanner from 'qr-scanner';
 import { initialChatbotGreeting } from '@/ai/flows/initial-chatbot-greeting';
 import { getContextAwareRecommendations } from '@/ai/flows/context-aware-recommendations';
 import { incorporateRealisticDetails } from '@/ai/flows/realistic-detail-incorporation';
+import { scamProtection } from '@/ai/flows/scam-protection-flow';
 
-import type { Message, QrCodeData } from '@/lib/types';
+import type { Message } from '@/lib/types';
 import ChatLayout from '@/components/chat-layout';
 import { useToast } from '@/hooks/use-toast';
 import { parseQrCodeData } from '@/lib/utils';
@@ -25,6 +26,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSelling, setIsSelling] = useState(false);
   const [dealState, setDealState] = useState<'pending' | 'confirmed' | null>(null);
+  const [isProtectionActive, setIsProtectionActive] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 
@@ -73,7 +75,6 @@ export default function Home() {
     }
   
     setIsLoading(true);
-    // Add a placeholder message for the user's upload
     const userMessage = addMessage({ 
       role: 'user', 
       content: `Uploaded QR Code:`, 
@@ -83,10 +84,8 @@ export default function Home() {
     try {
       const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
       const qrData = parseQrCodeData(result.data);
-      // Update the user's message with the scanned QR data
       updateMessage(userMessage.id, { qrCodeData: qrData });
   
-      // Add a simple confirmation from the assistant
       addMessage({ 
         role: 'assistant', 
         content: 'I\'ve read the QR code.'
@@ -111,28 +110,32 @@ export default function Home() {
       const isCurrentlySelling = isSelling || (isSuggestion && messageText.toLowerCase().includes('sell'));
       
       const historyForAI = messages
-        .filter(m => m.id !== newUserMessage.id) // Exclude the message we just added
+        .filter(m => m.id !== newUserMessage.id) 
         .map(({ id, recommendations, qrCode, qrCodeData, ...rest }) => rest);
         
       historyForAI.push({role: 'user', content: messageText});
 
 
-      if (dealState === 'pending') {
+      if (isProtectionActive) {
+        const result = await scamProtection({ history: historyForAI });
+        addMessage({
+          role: 'assistant',
+          content: result.response,
+        });
+      } else if (dealState === 'pending') {
           if (messageText.toLowerCase() === 'yes') {
             setDealState('confirmed');
             try {
-              // Fetch the QR code image from the public folder
               const response = await fetch('/qr-image.jpg');
               if (!response.ok) throw new Error('QR code image not found.');
               const imageBlob = await response.blob();
               
-              // Scan the fetched QR code image
               const scanResult = await QrScanner.scanImage(imageBlob, { returnDetailedScanResult: true });
               const parsedData = parseQrCodeData(scanResult.data);
 
               addMessage({
                 role: 'assistant',
-                content: 'Great! I will now share the QR code for payment. Please scan it to complete the transaction.',
+                content: 'Great! I will now share the QR code for payment. I am waiting for you to complete the transaction.',
                 qrCode: '/qr-image.jpg',
                 qrCodeData: parsedData,
               });
@@ -197,6 +200,18 @@ export default function Home() {
     e.preventDefault();
     handleSendMessage(input);
   };
+  
+  const handleToggleProtection = () => {
+    const newProtectionState = !isProtectionActive;
+    setIsProtectionActive(newProtectionState);
+    toast({
+      title: newProtectionState ? 'Scam Protection Activated' : 'Scam Protection Deactivated',
+      description: newProtectionState
+        ? 'The assistant will now help you deal with the potential scammer.'
+        : 'The assistant has returned to normal operation.',
+      variant: newProtectionState ? 'destructive' : 'default',
+    });
+  };
 
   return (
     <ChatLayout
@@ -215,6 +230,9 @@ export default function Home() {
       }}
       handleFileUpload={handleFileUpload}
       formRef={formRef}
+      showProtectionButton={dealState === 'confirmed'}
+      isProtectionActive={isProtectionActive}
+      onToggleProtection={handleToggleProtection}
     />
   );
 }
