@@ -94,14 +94,29 @@ export default function Home() {
       if (dealState === 'pending') {
           if (messageText.toLowerCase() === 'yes') {
             setDealState('confirmed');
-            const qrCodeDataString = 'upi://pay?pa=jkbhati852@oksbi&pn=Jitendra%20Kumar&mc=6320&mode=02&purpose=00';
-            const parsedData = parseQrCodeData(qrCodeDataString);
-            addMessage({
-              role: 'assistant',
-              content: 'Great! I will now share the QR code for payment. Please scan it to complete the transaction.',
-              qrCode: '/qr-code.png', // Ensure qr-code.png is in the /public folder
-              qrCodeData: parsedData,
-            });
+            try {
+              // Fetch the QR code image from the public folder
+              const response = await fetch('/qr-image.jpg');
+              if (!response.ok) throw new Error('QR code image not found.');
+              const imageBlob = await response.blob();
+              
+              // Scan the fetched QR code image
+              const scanResult = await QrScanner.scanImage(imageBlob, { returnDetailedScanResult: true });
+              const parsedData = parseQrCodeData(scanResult.data);
+
+              addMessage({
+                role: 'assistant',
+                content: 'Great! I will now share the QR code for payment. Please scan it to complete the transaction.',
+                qrCode: '/qr-image.jpg',
+                qrCodeData: parsedData,
+              });
+            } catch (error) {
+              console.error('Error processing deal confirmation QR code:', error);
+              addMessage({
+                role: 'assistant',
+                content: 'I seem to be having trouble generating the payment QR code right now. Please try again in a moment.',
+              });
+            }
           } else {
             setDealState(null);
             setIsSelling(false);
