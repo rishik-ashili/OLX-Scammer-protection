@@ -7,7 +7,6 @@ import QrScanner from 'qr-scanner';
 import { initialChatbotGreeting } from '@/ai/flows/initial-chatbot-greeting';
 import { getContextAwareRecommendations } from '@/ai/flows/context-aware-recommendations';
 import { incorporateRealisticDetails } from '@/ai/flows/realistic-detail-incorporation';
-import { readQrCode } from '@/ai/flows/qr-code-reader';
 
 import type { Message, QrCodeData } from '@/lib/types';
 import ChatLayout from '@/components/chat-layout';
@@ -30,7 +29,15 @@ export default function Home() {
   const { toast } = useToast();
 
   const addMessage = (message: Omit<Message, 'id'>) => {
-    setMessages(prev => [...prev, { ...message, id: prev.length }]);
+    const newMessage = { ...message, id: Date.now() + Math.random() };
+    setMessages(prev => [...prev, newMessage]);
+    return newMessage;
+  };
+  
+  const updateMessage = (id: number, updates: Partial<Message>) => {
+    setMessages(prev =>
+      prev.map(msg => (msg.id === id ? { ...msg, ...updates } : msg))
+    );
   };
 
   useEffect(() => {
@@ -64,14 +71,27 @@ export default function Home() {
       });
       return;
     }
-
-    addMessage({ role: 'user', content: `Uploaded QR Code:`, qrCode: URL.createObjectURL(file) });
+  
     setIsLoading(true);
-
+    // Add a placeholder message for the user's upload
+    const userMessage = addMessage({ 
+      role: 'user', 
+      content: `Uploaded QR Code:`, 
+      qrCode: URL.createObjectURL(file) 
+    });
+  
     try {
       const result = await QrScanner.scanImage(file, { returnDetailedScanResult: true });
       const qrData = parseQrCodeData(result.data);
-      addMessage({ role: 'assistant', content: 'Here is the data from the QR Code:', qrCodeData: qrData });
+      // Update the user's message with the scanned QR data
+      updateMessage(userMessage.id, { qrCodeData: qrData });
+  
+      // Add a simple confirmation from the assistant
+      addMessage({ 
+        role: 'assistant', 
+        content: 'I\'ve read the QR code.'
+      });
+  
     } catch (error) {
         console.error('Error reading QR code:', error);
         addMessage({ role: 'assistant', content: 'Sorry, I could not read the QR code. Please try another image.' });
@@ -83,13 +103,19 @@ export default function Home() {
   const handleSendMessage = async (messageText: string, isSuggestion = false) => {
     if (!messageText.trim()) return;
     
-    const newMessages: Message[] = [...messages, { role: 'user', content: messageText, id: messages.length }];
-    setMessages(newMessages);
+    const newUserMessage = addMessage({ role: 'user', content: messageText });
     setInput('');
     setIsLoading(true);
 
     try {
       const isCurrentlySelling = isSelling || (isSuggestion && messageText.toLowerCase().includes('sell'));
+      
+      const historyForAI = messages
+        .filter(m => m.id !== newUserMessage.id) // Exclude the message we just added
+        .map(({ id, recommendations, qrCode, qrCodeData, ...rest }) => rest);
+        
+      historyForAI.push({role: 'user', content: messageText});
+
 
       if (dealState === 'pending') {
           if (messageText.toLowerCase() === 'yes') {
@@ -128,10 +154,6 @@ export default function Home() {
       } else if (isCurrentlySelling) {
         setIsSelling(true);
         
-        const historyForAI = newMessages
-          .filter(m => m.role === 'user' || m.role === 'assistant')
-          .map(({ id, recommendations, qrCode, qrCodeData, ...rest }) => rest);
-
         const result = await incorporateRealisticDetails({
           history: historyForAI
         });
